@@ -1,6 +1,6 @@
 """Demo mode: simulated data for every module, so the dashboard can be tried (and tested) with no hardware.
 All names, addresses and serials here are fictional."""
-import json, math, os, tempfile, time
+import json, math, os, socket, tempfile, time
 
 from . import config as C
 
@@ -38,11 +38,20 @@ def config(port=None):
     return cfg
 
 
+DISH_LABELS = ("Roof dish", "Mini", "Barn dish")
+DISH_HW = ("rev4", "mini1", "rev3")
+DISH_DOWN = (190, 90, 48)
+DISH_UP = (24, 14, 9)
+
+
 def _dish(slot, i, t):
     w = lambda mid, amp, per: mid + amp * math.sin(t / per + i)
-    return {"slot": slot, "label": ["Roof dish", "Mini"][i], "freshness": "LIVE", "reachable": True, "state": "CONNECTED",
-            "downMbps": w(190 - 100 * i, 40, 23), "upMbps": w(24 - 10 * i, 5, 19), "pingMs": w(31 + 8 * i, 6, 11),
-            "dropRate": 0.004 + 0.01 * i, "obstructionPct": 0.4 + i, "softwareVersion": "demo", "hardwareVersion": ["rev4", "mini1"][i],
+    down = DISH_DOWN[i] if i < len(DISH_DOWN) else 40
+    up = DISH_UP[i] if i < len(DISH_UP) else 8
+    return {"slot": slot, "label": DISH_LABELS[i] if i < len(DISH_LABELS) else slot, "freshness": "LIVE", "reachable": True, "state": "CONNECTED",
+            "downMbps": w(down, min(18, down / 3), 23), "upMbps": w(up, min(3, up / 3), 19), "pingMs": w(31 + 8 * i, 6, 11),
+            "dropRate": 0.004 + 0.01 * i, "obstructionPct": 0.4 + i, "softwareVersion": "demo",
+            "hardwareVersion": DISH_HW[i] if i < len(DISH_HW) else "demo",
             "lastLiveAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t)), "uptimeSeconds": 600000 - 200000 * i, "error": None}
 
 
@@ -62,7 +71,7 @@ def history(slot, t):
 def monitor(path):
     t = time.time()
     if path == "/api/status":
-        return {"mock": True, "dishes": [_dish("roof", 0, t), _dish("mini", 1, t)]}
+        return {"mock": True, "dishes": [_dish("roof", 0, t), _dish("mini", 1, t), _dish("barn", 2, t)]}
     if path.startswith("/api/dish/") and path.endswith("/history"):
         slot = path.split("/")[3]
         return {"dish": slot, "fetchedAt": t * 1000, "history": history(slot, t)}
@@ -113,6 +122,14 @@ def seed(ctx):
     m = ctx.modules
     if "drives" in m:
         m["drives"].ingest()
+        host = socket.gethostname().split(".")[0].lower()
+        with ctx.db() as db:
+            if not db.execute("SELECT 1 FROM drive_event WHERE device=? AND type=?",
+                              ("DEMO-HDD-0001", "CurrentPendingSector")).fetchone():
+                db.execute("INSERT INTO drive_event(ts_utc,host,device,type,msg,ack) VALUES (?,?,?,?,?,0)",
+                           (now - 1800, host, "DEMO-HDD-0001", "CurrentPendingSector",
+                            "demo: pending sector on the data HDD"))
+                db.commit()
     if "machines" in m:
         m["machines"].check_once()
     if "starlink" in m:

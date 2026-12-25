@@ -38,7 +38,7 @@ Every module is optional. A disabled module draws no tile and starts no backgrou
 
 | Module | Default | What it shows | Needs |
 |---|---|---|---|
-| `starlink` | on | one tile per dish: online/away, latency, drops, outages; keeps minute history | [dish-monitor](https://github.com/jasondmillwood/dish-monitor) at `monitor_url` (`install.sh --with-dish-monitor` installs v0.1.0) |
+| `starlink` | on | one tile per dish: online/away, latency, drops, outages; keeps minute history. Supports one or more dishes once dish-monitor supports N dishes | [dish-monitor](https://github.com/jasondmillwood/dish-monitor) at `monitor_url` (`install.sh --with-dish-monitor` installs v0.1.0) |
 | `drives` | on | SMART health, temperature, reallocated/pending sectors, growth over 7 days, drive events | `smartctl` dumps (`install.sh --smart`) |
 | `speedtest` | off | scheduled down/up/ping, history | LibreSpeed CLI (default) or Ookla CLI |
 | `backups` | off | last run, age, failures, free space, last integrity check, missed timers | your backup job writes a status JSON (`scripts/backup-status.sh`) |

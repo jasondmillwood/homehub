@@ -46,6 +46,19 @@ class ServerTest(unittest.TestCase):
         ids = [t["id"] for t in json.loads(body)["tiles"]]
         self.assertIn("starlink-roof", ids)
         self.assertIn("starlink-mini", ids)
+        self.assertIn("starlink-barn", ids)
+
+    def test_dashboard_ack_wiring(self):
+        html = self.req("/")[1].decode()
+        self.assertIn("Acknowledge", html)
+        self.assertIn("Acking…", html)
+        self.assertIn("ackDrive", html)
+        self.assertIn("/api/drive-event/", html)
+        self.assertIn("credentials:'same-origin'", html)
+        self.assertIn("ack-err", html)
+        ack_fn = html.split("async function ackDrive", 1)[1].split("async function load", 1)[0]
+        self.assertNotIn("alert(", ack_fn)
+        self.assertIn("credentials:'same-origin'", ack_fn)
 
     def test_token_protected_posts(self):
         self.assertEqual(self.req("/api/drive-event", "POST", b"host=pc&type=Health&msg=x")[0], 401)
@@ -57,6 +70,18 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.req("/api/backups/push?job=home", "POST", b"{}", {"X-Hub-Token": "nope"})[0], 401)
         self.assertEqual(self.req("/api/backups/push?job=home", "POST", json.dumps({"end": time.time(), "ok": True}).encode(),
                                   {"X-Hub-Token": "tok-abc"})[0], 200)
+
+    def test_drive_event_ack_403_without_session_or_token(self):
+        code, body, _ = self.req("/api/drive-event", "POST", b"host=pc&type=Health&msg=need-ack", {"X-Hub-Token": "tok-abc"})
+        self.assertEqual(code, 200)
+        eid = json.loads(body)["id"]
+        self.assertEqual(self.req(f"/api/drive-event/{eid}/ack", "POST")[0], 403)
+        _, _, h = self.req("/")
+        cookie = h["Set-Cookie"].split(";")[0]
+        self.assertEqual(self.req(f"/api/drive-event/{eid}/ack", "POST", b"", {"Cookie": cookie})[0], 403)
+        host = self.base.split("//")[1]
+        self.assertEqual(self.req(f"/api/drive-event/{eid}/ack", "POST", b"",
+                                  {"Cookie": cookie, "Origin": f"http://{host}"})[0], 200)
 
     def test_session_cookie_needs_same_origin(self):
         _, _, h = self.req("/")

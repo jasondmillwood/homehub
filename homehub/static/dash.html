@@ -19,8 +19,11 @@ main{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:
 .dot.green{background:var(--ok)}.dot.amber{background:var(--warn)}.dot.red{background:var(--bad)}.dot.gray{background:var(--gray)}
 button{background:#222;color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer;margin-top:10px}
 button:hover{background:#2c2c2c}
+button.ack{margin-top:0;padding:4px 10px;font-size:12px}button.ack:disabled{opacity:.65;cursor:default}
+.ack-err{color:var(--bad);font-size:12px;margin-top:4px}
+.ev{margin-top:10px;padding:10px 0;border-bottom:1px solid #1a1a1a}.ev .sum{margin-top:4px}
 #ov{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;z-index:9;overflow:auto}#ov.on{display:block}
-#md{max-width:960px;margin:20px auto;background:#0a0a0a;border:1px solid #222;border-radius:14px;padding:18px}
+#md{width:min(960px,calc(100vw - 40px));max-width:960px;margin:20px auto;background:#0a0a0a;border:1px solid #222;border-radius:14px;padding:18px;overflow-x:auto}
 #mh{display:flex;justify-content:space-between;align-items:center}#mt{font-size:20px;font-weight:600}
 #x{background:#222;border:0;color:#fff;font-size:20px;width:44px;height:44px;border-radius:22px;margin:0}
 table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}td,th{text-align:left;padding:6px 8px;border-bottom:1px solid #1a1a1a;vertical-align:top}
@@ -36,7 +39,7 @@ footer{color:#555;font-size:12px;text-align:center;padding:10px 0 24px}
 .cu-why{color:#ccc;font-size:14px;margin:4px 0 0 15px}.cu-row{margin-top:12px}.cu-nav{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px}
 .sum{color:var(--muted);margin:6px 0 2px;font-size:14px}
 #clk{white-space:nowrap}
-@media (max-width:640px){header{align-items:center}.hr{gap:8px}#clk{font-size:13px}.wm{font-size:19px}.wm .sub{display:block;margin:2px 0 0}#ab{padding:8px 10px}.al{flex-direction:column;gap:4px}.al .tn{min-width:0}.cu-nav button{flex:1}#md{margin:8px;padding:14px}}
+@media (max-width:640px){header{align-items:center}.hr{gap:8px}#clk{font-size:13px}.wm{font-size:19px}.wm .sub{display:block;margin:2px 0 0}#ab{padding:8px 10px}.al{flex-direction:column;gap:4px}.al .tn{min-width:0}.cu-nav button{flex:1}#md{margin:8px;padding:14px;width:calc(100vw - 16px)}}
 @media (max-width:640px){main{padding:12px;gap:10px}header{padding:14px 12px 8px}}
 </style></head>
 <body>
@@ -57,10 +60,18 @@ function render(){$('g').innerHTML=T.map(tileHTML).join('')||'<p style="color:#8
 function val(v){if(v===null||v===undefined)return'—';if(typeof v=='object')return esc(JSON.stringify(v));return esc(v)}
 function table(rows){if(!rows||!rows.length)return'';const ks=Object.keys(rows[0]).filter(k=>typeof rows[0][k]!='object'||rows[0][k]===null);
   return `<table><tr>${ks.map(k=>`<th>${esc(k)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${ks.map(k=>`<td>${val(r[k])}</td>`).join('')}</tr>`).join('')}</table>`}
+const ACKING=new Set(),ACK_ERR={};
+function isDriveEvent(r){return r&&typeof r=='object'&&r.id!=null&&('ack' in r)&&('type' in r||'msg' in r)}
+function ackBtn(e){if(!e||e.ack)return'';const id=String(e.id),busy=ACKING.has(id),err=ACK_ERR[id]||'';
+  return `<button type="button" class="ack" data-ack="${esc(id)}" ${busy?'disabled':''} onclick="event.stopPropagation();ackDrive(${Number(e.id)},this)">${busy?'Acking…':'Acknowledge'}</button>${err?`<div class="ack-err">${esc(err)}</div>`:''}`}
+function eventsTable(rows){if(!rows||!rows.length)return'';
+  return rows.map(r=>`<div class="ev"><div class="ln"><span class="dot ${r.ack?'gray':'amber'}"></span><b>${esc(r.type||'event')}</b></div><div class="cu-why">• ${esc(r.msg||'')}</div><div class="sum">${esc(r.host||'')} ${esc(r.device||'')} · id ${esc(r.id)}</div>${r.ack?'<div class="sum">acked</div>':ackBtn(r)}</div>`).join('')}
+function unackedEvents(rows){return (rows||[]).filter(e=>isDriveEvent(e)&&!e.ack)}
 function detailHTML(d){let h='';if(!d)return'<p style="color:#8a8a8a">No details.</p>';
   if(d.kv)h+=`<table class="kv">${d.kv.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${val(v)}</td></tr>`).join('')}</table>`;
   for(const [k,v] of Object.entries(d)){if(k=='kv')continue;
-    if(Array.isArray(v)&&v.length&&typeof v[0]=='object')h+=`<h3>${esc(k)}</h3>`+table(v);
+    if(k=='events'&&Array.isArray(v))h+=`<h3>${esc(k)}</h3>`+(v.length?eventsTable(v):'<p style="color:#8a8a8a">No drive events.</p>');
+    else if(Array.isArray(v)&&v.length&&typeof v[0]=='object')h+=`<h3>${esc(k)}</h3>`+table(v);
     else if(v&&typeof v=='object'&&!Array.isArray(v))h+=`<h3>${esc(k)}</h3><table class="kv">${Object.entries(v).map(([a,b])=>`<tr><td>${esc(a)}</td><td>${val(b)}</td></tr>`).join('')}</table>`;
     else if(!Array.isArray(v))h+=`<p><span style="color:#8a8a8a">${esc(k)}:</span> ${val(v)}</p>`}
   return h}
@@ -75,8 +86,13 @@ function alertsHTML(){return `<p class="sum">${sumTxt()}</p>`+A.alerts.map(a=>{c
 function culpritHTML(id){const a=A.alerts.find(x=>x.id==id);const nav=`<div class="cu-nav"><button type="button" onclick="go('alerts')">← All alerts</button>${T.find(t=>t.id==id)?`<button type="button" onclick="go('${esc(id)}')">Full detail →</button>`:''}</div>`;
   if(!a)return `<p class="sum">This alert has cleared.</p>`+nav;
   const ls=a.lines.map(l=>`<div class="ln"><span class="dot ${esc(l.level)}"></span><span>${esc(l.text)}</span></div>`).join('');
-  const rs=a.rows.map(r=>`<div class="cu-row"><div class="ln"><span class="dot ${esc(r.level)}"></span><b>${esc(r.name)}</b></div>${r.why?`<div class="cu-why">• ${esc(r.why)}</div>`:''}${r.kv.length?`<table class="kv">${r.kv.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${val(v)}</td></tr>`).join('')}</table>`:''}</div>`).join('');
-  return `<p class="sum">${esc(a.status)}</p>${ls}${rs}${nav}`}
+  const rs=a.rows.map(r=>{const ev=isDriveEvent(r)||((r.kv||[]).some(([k])=>k=='ack')&&(r.kv||[]).some(([k])=>k=='id'));
+    const eid=ev?(r.id!=null?r.id:((r.kv||[]).find(([k])=>k=='id')||[])[1]):null;
+    const acked=ev?(r.ack!=null?r.ack:((r.kv||[]).find(([k])=>k=='ack')||[])[1]):1;
+    return `<div class="cu-row"><div class="ln"><span class="dot ${esc(r.level)}"></span><b>${esc(r.name)}</b></div>${r.why?`<div class="cu-why">• ${esc(r.why)}</div>`:''}${r.kv.length?`<table class="kv">${r.kv.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${val(v)}</td></tr>`).join('')}</table>`:''}${eid!=null&&!acked?ackBtn({id:eid,ack:0}):''}</div>`}).join('');
+  const tile=T.find(t=>t.id==id),evs=unackedEvents(tile&&tile.detail&&tile.detail.events);
+  const evh=evs.length?`<h3>drive events</h3>`+evs.map(e=>`<div class="cu-row"><div class="ln"><span class="dot amber"></span><b>${esc(e.type||'event')}</b></div><div class="cu-why">• ${esc(e.msg||'')}</div>${ackBtn(e)}</div>`).join(''):'';
+  return `<p class="sum">${esc(a.status)}</p>${ls}${rs}${evh}${nav}`}
 function view(){const h=decodeURIComponent(location.hash.slice(1));
   if(!h){open=null;$('ov').classList.remove('on');return}
   if(h=='alerts'||h.startsWith('alert:')){if(!AON||!A)return;open=h;$('mt').textContent=h=='alerts'?'Alerts':'Alert · '+((A.alerts.find(a=>'alert:'+a.id==h)||{}).title||h.slice(6));
@@ -90,6 +106,16 @@ function detail(){if(open=='alerts'||String(open).startsWith('alert:'))return vi
 function openD(id){go(id)}
 function cls(){open=null;$('ov').classList.remove('on');if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
 async function act(u){const r=await J(u,{method:'POST'});if(r&&r.error)alert(r.error);await load()}
+async function ackDrive(id,btn){const key=String(id);if(ACKING.has(key))return;ACKING.add(key);delete ACK_ERR[key];
+  if(btn){btn.disabled=true;btn.textContent='Acking…'}
+  let err='';
+  try{const r=await fetch('/api/drive-event/'+encodeURIComponent(id)+'/ack',{method:'POST',cache:'no-store',credentials:'same-origin'});
+    let j=null;try{j=await r.json()}catch(e){}
+    if(!r.ok||!j||j.error||!j.ok)err=(j&&j.error)||('ack failed ('+r.status+')')}
+  catch(e){err='ack failed'}
+  ACKING.delete(key);
+  if(err){ACK_ERR[key]=err;if(open=='alerts'||String(open||'').startsWith('alert:'))view();else if(open)detail();else if(btn){btn.disabled=false;btn.textContent='Acknowledge';const d=document.createElement('div');d.className='ack-err';d.textContent=err;btn.after(d)}return}
+  delete ACK_ERR[key];await load()}
 async function load(){const r=await J('/api/tiles');if(r){T=r.tiles;render();await loadA();$('ft').textContent='updated '+new Date(r.generated*1000).toLocaleTimeString()}}
 async function init(){const m=await J('/api/modules');if(m){$('ttl').textContent=m.site.title;$('sub').textContent=m.site.subtitle||'';document.title=m.site.title;AON=(m.modules||[]).includes('alerts_tab')}
   await load();view();setInterval(load,10000)}

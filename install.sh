@@ -34,7 +34,7 @@ usage() { sed -n '2,8p' "${BASH_SOURCE[0]}" 2>/dev/null | sed 's/^# \{0,1\}//'; 
 Options:
   --modules a,b,c        modules to enable: $ALL_MODULES (default starlink,drives)
   --monitor-url URL      where dish-monitor runs (default $MONITOR_URL)
-  --with-dish-monitor    also install dish-monitor v0.1.0 here (--dishes 1|2, --iface1, --iface2)
+  --with-dish-monitor    also install dish-monitor v0.1.0 here (--dishes 1|2, --iface1, --iface2). homehub draws one tile per dish and supports one or more dishes once dish-monitor supports N dishes
   --mock                 with --with-dish-monitor: dish-monitor uses simulated dishes (implied by --demo)
   --speedtest TOOL       librespeed (open source) or ookla (asks you to accept Ookla's EULA first)
   --smart                set up SMART dumps (ROOT: shows the commands and asks before running them)

@@ -36,6 +36,18 @@ class StarlinkTest(unittest.TestCase):
         self.assertEqual(t["starlink-mini"]["level"], "gray")
         self.assertEqual(t["starlink-roof"]["level"], "green")
 
+    def test_three_dishes(self):
+        dishes = [demo._dish("roof", 0, time.time()), demo._dish("mini", 1, time.time()),
+                  demo._dish("barn", 2, time.time())]
+        ctx, m = self.mk(dishes)
+        m.poll_once()
+        t = core.tiles(ctx)["tiles"]
+        self.assertEqual([x["id"] for x in t], ["starlink-roof", "starlink-mini", "starlink-barn"])
+        self.assertEqual([x["title"] for x in t], ["Roof dish", "Mini", "Barn dish"])
+        barn = demo._dish("barn", 2, time.time())
+        self.assertGreater(barn["downMbps"], 0)
+        self.assertGreater(barn["upMbps"], 0)
+
     def test_monitor_down_is_red(self):
         ctx, m = self.mk([])
         def boom(path, timeout=6):

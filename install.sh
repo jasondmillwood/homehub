@@ -2,7 +2,7 @@
 # homehub installer (Linux, systemd user service). Runs as your user. Root is used only for the optional
 # SMART step, and only after it prints the exact commands and you confirm.
 #
-#   curl -fsSL https://raw.githubusercontent.com/jasondmillwood/homehub/v0.1.0/install.sh | bash -s -- --modules starlink,drives
+#   curl -fsSL https://raw.githubusercontent.com/jasondmillwood/homehub/v0.2.0/install.sh | bash -s -- --modules starlink,drives
 #   ./install.sh --modules starlink,drives,backups --with-dish-monitor --dishes 2 --iface1 wlan0 --iface2 wlan1
 #   ./install.sh --dry-run ...            # print every step and file, change nothing
 #   ./install.sh --uninstall [--purge]
@@ -11,10 +11,10 @@ set -euo pipefail
 # GitHub user or organisation that owns the repo (forks: change this one line)
 GITHUB_OWNER="jasondmillwood"
 REPO_URL="${HOMEHUB_REPO:-https://github.com/${GITHUB_OWNER}/homehub.git}"
-REF="${HOMEHUB_REF:-v0.1.0}"
+REF="${HOMEHUB_REF:-v0.2.0}"
 # dish-monitor (the starlink module's data source) is installed from its own release, verified by checksum.
-DM_URL="https://raw.githubusercontent.com/jasondmillwood/dish-monitor/v0.1.0/install.sh"
-DM_SHA256="f5aa17859ba5723b5c6574cc9a0074dccf236ca120aab0f39811a5c761d81fa0"
+DM_URL="https://raw.githubusercontent.com/jasondmillwood/dish-monitor/v0.2.0/install.sh"
+DM_SHA256="45bbdff505e3be775af048a96ed1e3d68945b426fd6c60d2edbceb44ed36fd42"
 LIBRESPEED_VER="1.0.14"
 declare -A LIBRESPEED_SHA=([amd64]=89800767ac14085c78a20847ebea23340f6c14a78de0a15c2ac7db8b565c961f
                            [arm64]=75e51a2494d03cb35a92ddbf862b40571a25a1526f3cf3dfa8b1d5d7bc622bd9)
@@ -28,13 +28,13 @@ STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/homehub"
 UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 ALL_MODULES="starlink speedtest drives backups machines gpu alerts explain"
 MODULES="starlink,drives" PORT=8090 HOST=0.0.0.0 MONITOR_URL="http://127.0.0.1:8787"
-WITH_DM=0 DISHES=1 IFACE1="" IFACE2="" SPEED="" SMART=0 DEMO=0 MOCK=0 DRY=0 UNINSTALL=0 PURGE=0 SOURCE="" NO_SYSTEMD=0
+WITH_DM=0 DISHES=1 IFACE1="" IFACE2="" IFACE_REPEAT=() SPEED="" SMART=0 DEMO=0 MOCK=0 DRY=0 UNINSTALL=0 PURGE=0 SOURCE="" NO_SYSTEMD=0
 
 usage() { sed -n '2,8p' "${BASH_SOURCE[0]}" 2>/dev/null | sed 's/^# \{0,1\}//'; cat <<U
 Options:
   --modules a,b,c        modules to enable: $ALL_MODULES (default starlink,drives)
   --monitor-url URL      where dish-monitor runs (default $MONITOR_URL)
-  --with-dish-monitor    also install dish-monitor v0.1.0 here (--dishes 1|2, --iface1, --iface2). homehub draws one tile per dish and supports one or more dishes once dish-monitor supports N dishes
+  --with-dish-monitor    also install dish-monitor v0.2.0 here (--dishes 1..8, --iface, --iface1, --iface2). homehub draws one tile per dish and supports one or more dishes once dish-monitor supports N dishes
   --mock                 with --with-dish-monitor: dish-monitor uses simulated dishes (implied by --demo)
   --speedtest TOOL       librespeed (open source) or ookla (asks you to accept Ookla's EULA first)
   --smart                set up SMART dumps (ROOT: shows the commands and asks before running them)
@@ -51,6 +51,7 @@ while [ $# -gt 0 ]; do
     --monitor-url) MONITOR_URL="$2"; shift ;;
     --with-dish-monitor) WITH_DM=1 ;;
     --dishes) DISHES="$2"; shift ;;
+    --iface) IFACE_REPEAT+=("$2"); shift ;;
     --iface1) IFACE1="$2"; shift ;;
     --iface2) IFACE2="$2"; shift ;;
     --speedtest) SPEED="$2"; shift ;;
@@ -92,9 +93,9 @@ fetch() { # fetch <url> <out> <sha256>
 
 # ---------------- validate ----------------
 case "$PORT" in ''|*[!0-9]*) echo "--port must be a number" >&2; exit 2 ;; esac
-case "$DISHES" in 1|2) ;; *) echo "--dishes must be 1 or 2" >&2; exit 2 ;; esac
+case "$DISHES" in [1-8]) ;; *) echo "--dishes must be 1 to 8" >&2; exit 2 ;; esac
 case "$SPEED" in ""|librespeed|ookla) ;; *) echo "--speedtest must be librespeed or ookla" >&2; exit 2 ;; esac
-for i in "$IFACE1" "$IFACE2"; do case "$i" in *[!A-Za-z0-9_.:-]*) echo "bad interface name: $i" >&2; exit 2 ;; esac; done
+for i in "$IFACE1" "$IFACE2" "${IFACE_REPEAT[@]+"${IFACE_REPEAT[@]}"}"; do case "$i" in *[!A-Za-z0-9_.:-]*) echo "bad interface name: $i" >&2; exit 2 ;; esac; done
 case "$MONITOR_URL" in http://*|https://*) ;; *) echo "--monitor-url must start with http:// or https://" >&2; exit 2 ;; esac
 case "$MONITOR_URL" in *[!A-Za-z0-9:/._-]*) echo "bad --monitor-url" >&2; exit 2 ;; esac
 MODS=$(echo "$MODULES" | tr ',' ' ')
@@ -206,10 +207,11 @@ run mkdir -p "$STATE_DIR"
 
 # ---------------- dish-monitor (optional) ----------------
 if [ "$WITH_DM" = 1 ]; then
-  say "Installing dish-monitor v0.1.0 (verified by sha256)"
+  say "Installing dish-monitor v0.2.0 (verified by sha256)"
   DMI=$(mktemp 2>/dev/null || echo /tmp/dm-install.sh)
   fetch "$DM_URL" "$DMI" "$DM_SHA256"
   args=(--dishes "$DISHES"); [ -n "$IFACE1" ] && args+=(--iface1 "$IFACE1"); [ -n "$IFACE2" ] && args+=(--iface2 "$IFACE2")
+  for i in "${IFACE_REPEAT[@]+"${IFACE_REPEAT[@]}"}"; do args+=(--iface "$i"); done
   if [ "$MOCK" = 1 ] || [ "$DEMO" = 1 ]; then args+=(--mock); fi
   [ "$NO_SYSTEMD" = 1 ] && args+=(--no-systemd); [ "$DRY" = 1 ] && args+=(--dry-run)
   if [ "$DRY" = 1 ]; then echo "[dry-run] bash $DMI ${args[*]}"; else bash "$DMI" "${args[@]}"; fi

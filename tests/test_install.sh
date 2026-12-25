@@ -20,13 +20,15 @@ grep -q 'GITHUB_OWNER="jasondmillwood"' "$REPO/install.sh" || fail "owner"
 
 # 3. --with-dish-monitor in dry run names the pinned, checksummed installer
 out="$(I --dry-run --with-dish-monitor </dev/null 2>&1)"
-grep -q "dish-monitor/v0.1.0/install.sh" <<<"$out" || fail "dish-monitor url"
-grep -q "f5aa17859ba5723b" <<<"$out" || fail "dish-monitor sha"
+grep -q "dish-monitor/v0.2.0/install.sh" <<<"$out" || fail "dish-monitor url"
+grep -q "45bbdff505e3be77" <<<"$out" || fail "dish-monitor sha"
 help="$(bash "$REPO/install.sh" --help)"
 grep -q "one or more dishes once dish-monitor supports N dishes" <<<"$help" || fail "n-dish help"
-grep -q 'DM_URL="https://raw.githubusercontent.com/jasondmillwood/dish-monitor/v0.1.0/install.sh"' "$REPO/install.sh" || fail "dish-monitor pin bumped"
+grep -q 'DM_URL="https://raw.githubusercontent.com/jasondmillwood/dish-monitor/v0.2.0/install.sh"' "$REPO/install.sh" || fail "dish-monitor pin bumped"
 out="$(I --dry-run --with-dish-monitor --mock </dev/null 2>&1)"
 grep -q -- "--dishes 1 --mock --no-systemd --dry-run" <<<"$out" || fail "--mock not passed to dish-monitor"
+out="$(I --dry-run --with-dish-monitor --dishes 3 --iface1 wlan0 --iface wlan1 --iface wlan2 </dev/null 2>&1)"
+grep -q -- "--dishes 3 --iface1 wlan0 --iface wlan1 --iface wlan2 --no-systemd --dry-run" <<<"$out" || fail "--dishes/--iface not passed to dish-monitor"
 
 # 4. Ookla is never downloaded without an interactive acceptance (no terminal here): module stays off
 setsid bash "$REPO/install.sh" --source "$REPO" --no-systemd --port 28944 --speedtest ookla --modules starlink,speedtest </dev/null >"$T/o" 2>&1 || { cat "$T/o"; fail "ookla run"; }

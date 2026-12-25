@@ -9,7 +9,7 @@ External programs homehub can CALL, but does not include. They are installed sep
 
 | Program | Used by | License | How it is obtained |
 |---|---|---|---|
-| dish-monitor v0.1.0 (github.com/jasondmillwood/dish-monitor) | starlink module | MIT | optional; install.sh --with-dish-monitor downloads its installer (sha256-pinned) |
+| dish-monitor v0.2.0 (github.com/jasondmillwood/dish-monitor) | starlink module | MIT | optional; install.sh --with-dish-monitor downloads its installer (sha256-pinned) |
 | smartmontools (smartctl) | drives module, scripts/root | GPL-2.0-or-later | your distribution's package manager; run as a separate program |
 | LibreSpeed speedtest-cli 1.0.14 | speedtest module (default) | LGPL-3.0 | optional download from its GitHub releases, sha256-pinned; unmodified binary |
 | Ookla Speedtest CLI 1.2.0 | speedtest module (alternative) | Proprietary (Ookla EULA) | only after you accept Ookla's license and privacy terms interactively; never redistributed |

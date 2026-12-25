@@ -19,7 +19,7 @@ python3 -m homehub --demo --port 8099      # open http://localhost:8099
 
 ## Install (Linux, systemd)
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jasondmillwood/homehub/v0.1.0/install.sh -o install.sh
+curl -fsSL https://raw.githubusercontent.com/jasondmillwood/homehub/v0.2.0/install.sh -o install.sh
 less install.sh                            # read it first
 bash install.sh --dry-run --modules starlink,drives,backups
 bash install.sh --modules starlink,drives,backups
@@ -38,7 +38,7 @@ Every module is optional. A disabled module draws no tile and starts no backgrou
 
 | Module | Default | What it shows | Needs |
 |---|---|---|---|
-| `starlink` | on | one tile per dish: online/away, latency, drops, outages; keeps minute history. Supports one or more dishes once dish-monitor supports N dishes | [dish-monitor](https://github.com/jasondmillwood/dish-monitor) at `monitor_url` (`install.sh --with-dish-monitor` installs v0.1.0) |
+| `starlink` | on | one tile per dish: online/away, latency, drops, outages; keeps minute history. Supports one or more dishes once dish-monitor supports N dishes | [dish-monitor](https://github.com/jasondmillwood/dish-monitor) at `monitor_url` (`install.sh --with-dish-monitor` installs v0.2.0) |
 | `drives` | on | SMART health, temperature, reallocated/pending sectors, growth over 7 days, drive events | `smartctl` dumps (`install.sh --smart`) |
 | `speedtest` | off | scheduled down/up/ping, history | LibreSpeed CLI (default) or Ookla CLI |
 | `backups` | off | last run, age, failures, free space, last integrity check, missed timers | your backup job writes a status JSON (`scripts/backup-status.sh`) |
